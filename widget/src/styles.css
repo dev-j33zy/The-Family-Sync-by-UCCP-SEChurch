@@ -227,7 +227,11 @@ body {
 }
 
 .view { display: none; }
-.view.active { display: block; }
+.view.active {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
 
 /* =============================================
    LIST VIEW
@@ -236,6 +240,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  flex: 1;
+  min-height: 100%;
 }
 
 .event-item {
@@ -308,6 +314,9 @@ body {
   text-align: center;
   opacity: 0.5;
   font-size: calc(var(--font-size) * 0.86);
+  flex: 1;
+  min-height: 140px;
+  width: 100%;
 }
 
 .empty-state-icon {
@@ -349,6 +358,14 @@ body {
   gap: 2px;
   text-align: center;
   min-height: 160px;
+  flex: 1;
+  align-content: start;
+}
+
+#calendar-grid > .calendar-loading-state {
+  grid-column: 1 / -1;
+  min-height: 160px;
+  align-self: center;
 }
 
 .cal-day-header {

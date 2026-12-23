@@ -216,6 +216,9 @@
     if (container && events.length === 0) {
       container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">' + SVGS.loading + '</div><div>Loading...</div></div>'
     }
+    if (events.length === 0 && $('#view-calendar').classList.contains('active')) {
+      renderCalendarLoading()
+    }
 
     try {
       const payload = await window.electronAPI.getEvents()
@@ -233,7 +236,7 @@
       events = (payload && payload.members) || []
 
       buildList()
-      if ($('#view-calendar').classList.contains('active')) buildCalendar()
+      buildCalendar()
     } catch (err) {
       console.error('Fetch error:', err)
       // Keep the last good data on a transient failure; the next poll retries.
@@ -243,6 +246,14 @@
         container.innerHTML =
           '<div class="empty-state"><div class="empty-state-icon">' + SVGS.error + '</div><div>Failed to load data</div>' +
           '<div style="font-size:10px;opacity:0.6;margin-top:4px">' + escHtml(errorText(err)) + '</div></div>'
+      }
+      if ($('#view-calendar').classList.contains('active')) {
+        const grid = $('#calendar-grid')
+        if (grid) {
+          grid.innerHTML =
+            '<div class="empty-state calendar-loading-state"><div class="empty-state-icon">' + SVGS.error + '</div><div>Failed to load data</div>' +
+            '<div style="font-size:10px;opacity:0.6;margin-top:4px">' + escHtml(errorText(err)) + '</div></div>'
+        }
       }
     }
   }
@@ -351,6 +362,23 @@
   /* =============================================
      BUILD CALENDAR (array-per-day events, JS hover tooltip)
      ============================================= */
+  function renderCalendarLoading() {
+    const grid = $('#calendar-grid')
+    const label = $('#cal-label')
+    const tooltipArea = $('#calendar-tooltip-area')
+    if (label) {
+      const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December']
+      label.textContent = monthNames[calMonth] + ' ' + calYear
+    }
+    if (tooltipArea) {
+      tooltipArea.innerHTML = ''
+      tooltipArea.classList.add('hidden')
+    }
+    if (grid) {
+      grid.innerHTML = '<div class="empty-state calendar-loading-state"><div class="empty-state-icon">' + SVGS.loading + '</div><div>Loading...</div></div>'
+    }
+  }
+
   function buildCalendar() {
     const grid = $('#calendar-grid')
     const label = $('#cal-label')
@@ -650,22 +678,35 @@
 
     applySettings(settings)
 
+    function setActiveView(viewName, options) {
+      const opts = options || {}
+      const target = viewName === 'calendar' ? 'calendar' : 'list'
+
+      $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === target))
+      $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + target))
+
+      const tooltipArea = $('#calendar-tooltip-area')
+      if (tooltipArea) tooltipArea.classList.add('hidden')
+
+      if (target === 'calendar') {
+        if (events.length > 0 || !opts.showLoading) buildCalendar()
+        else renderCalendarLoading()
+      }
+
+      if (opts.persist) {
+        window.electronAPI.saveSettings({ view: target })
+      }
+    }
+
+    // Restore last selected tab (fall back to Upcoming/list)
+    setActiveView(settings.view, { showLoading: true })
+
     // Tab switching
     $$('.tab').forEach(tab => {
       tab.addEventListener('click', () => {
         if (!$('#settings-panel').classList.contains('hidden')) hideSettings()
         hideMenu()
-        $$('.tab').forEach(t => t.classList.remove('active'))
-        tab.classList.add('active')
-        $$('.view').forEach(v => v.classList.remove('active'))
-        const tooltipArea = $('#calendar-tooltip-area')
-        if (tooltipArea) tooltipArea.classList.add('hidden')
-        const view = document.getElementById('view-' + tab.dataset.view)
-        if (view) {
-          view.classList.add('active')
-          if (tab.dataset.view === 'calendar') buildCalendar()
-        }
-        window.electronAPI.saveSettings({ view: tab.dataset.view })
+        setActiveView(tab.dataset.view, { persist: true, showLoading: true })
       })
     })
 
