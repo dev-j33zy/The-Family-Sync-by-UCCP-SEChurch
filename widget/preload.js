@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('electronAPI', {
   getSettings: () => ipcRenderer.invoke('get-settings'),
+  getAppVersion: () => ipcRenderer.invoke('get-app-version'),
   saveSettings: (settings) => ipcRenderer.invoke('save-settings', settings),
   getEvents: () => ipcRenderer.invoke('get-events'),
   authStatus: () => ipcRenderer.invoke('auth-status'),

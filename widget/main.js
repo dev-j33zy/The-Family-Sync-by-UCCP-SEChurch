@@ -266,6 +266,8 @@ function createWindow() {
 
 ipcMain.handle('get-settings', () => loadSettings())
 
+ipcMain.handle('get-app-version', () => app.getVersion())
+
 ipcMain.handle('save-settings', (_, settings) => {
   const current = loadSettings()
   const merged = { ...current, ...settings }
@@ -476,59 +478,71 @@ function pickSetupAsset(assets) {
 let updateOffer = null
 
 ipcMain.handle('check-for-update', () => {
-  return new Promise((resolve) => {
+  const currentVer = app.getVersion()
+  return new Promise((resolve, reject) => {
     const req = https.get(UPDATE_RELEASE_URL, {
       headers: { 'User-Agent': 'family-sync-widget', Accept: 'application/vnd.github.v3+json' },
     }, (res) => {
+      if (res.statusCode !== 200) {
+        res.resume()
+        reject(new Error('GitHub update check failed (' + res.statusCode + ')'))
+        return
+      }
       let data = ''
       res.on('data', chunk => { data += chunk })
       res.on('end', () => {
+        let release
         try {
-          const release = JSON.parse(data)
-          if (release.tag_name) {
-            const latestVer = release.tag_name.replace(/^v/, '')
-            const currentVer = require('./package.json').version
-            if (!app.isPackaged) {
-              // Running from source: never offer a self-update.
-              resolve({ available: false })
-              return
-            }
-            if (compareSemver(latestVer, currentVer) > 0) {
-              const asset = pickSetupAsset(release.assets)
-              // GitHub publishes a SHA-256 digest for every release asset. No
-              // digest or an unexpected host means no update: an unverifiable
-              // installer must never be offered.
-              const digest = String(asset?.digest || '')
-              const sha256Match = /^sha256:([a-f0-9]{64})$/i.exec(digest)
-              if (!asset || !allowedDownloadUrl(asset.browser_download_url) || !sha256Match) {
-                resolve({ available: false })
-                return
-              }
-              updateOffer = {
-                version: latestVer,
-                url: asset.browser_download_url,
-                name: asset.name,
-                sha256: sha256Match[1].toLowerCase(),
-                checkedAt: Date.now(),
-              }
-              resolve({
-                available: true,
-                version: latestVer,
-                downloadUrl: asset.browser_download_url,
-                assetName: asset.name,
-              })
-            } else {
-              resolve({ available: false })
-            }
-          } else {
-            resolve({ available: false })
-          }
+          release = JSON.parse(data)
         } catch {
-          resolve({ available: false })
+          reject(new Error('GitHub returned an unreadable release response'))
+          return
         }
+
+        const latestVer = String(release.tag_name || '').replace(/^v/, '')
+        if (!/^\d+\.\d+\.\d+$/.test(latestVer)) {
+          reject(new Error('The latest GitHub release has an invalid version tag'))
+          return
+        }
+
+        const result = { available: false, currentVersion: currentVer, latestVersion: latestVer }
+        if (!app.isPackaged || compareSemver(latestVer, currentVer) <= 0) {
+          updateOffer = null
+          resolve(result)
+          return
+        }
+
+        const asset = pickSetupAsset(release.assets)
+        // GitHub publishes a SHA-256 digest for every release asset. No
+        // digest or an unexpected host means no update: an unverifiable
+        // installer must never be offered.
+        const digest = String(asset?.digest || '')
+        const sha256Match = /^sha256:([a-f0-9]{64})$/i.exec(digest)
+        if (!asset || !allowedDownloadUrl(asset.browser_download_url) || !sha256Match) {
+          result.error = 'The latest release does not have a verified setup installer.'
+          resolve(result)
+          return
+        }
+
+        updateOffer = {
+          version: latestVer,
+          url: asset.browser_download_url,
+          name: asset.name,
+          sha256: sha256Match[1].toLowerCase(),
+          checkedAt: Date.now(),
+        }
+        resolve({
+          ...result,
+          available: true,
+          version: latestVer,
+          downloadUrl: asset.browser_download_url,
+          assetName: asset.name,
+        })
       })
+      res.on('error', reject)
     })
-    req.on('error', () => resolve({ available: false }))
+    req.setTimeout(15000, () => req.destroy(new Error('Update check timed out')))
+    req.on('error', reject)
     req.end()
   })
 })

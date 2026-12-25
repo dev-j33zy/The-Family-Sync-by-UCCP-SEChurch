@@ -652,14 +652,46 @@
     }
   }
 
-  async function checkForUpdate() {
-    if (settings.updateSnooze && Date.now() < settings.updateSnooze) return
+  async function checkForUpdate(manual) {
+    if (!manual && settings.updateSnooze && Date.now() < settings.updateSnooze) return
+    const checkButton = $('#btn-check-updates')
+    const status = $('#update-check-status')
+    if (manual && checkButton) {
+      checkButton.disabled = true
+      checkButton.textContent = 'Checking...'
+    }
+    if (status) {
+      status.classList.remove('error')
+      status.textContent = 'Checking for updates...'
+    }
     try {
       const result = await window.electronAPI.checkForUpdate()
       if (result && result.available && result.downloadUrl) {
         showUpdateNotification(result.version, result.downloadUrl, result.assetName)
+        if (status) status.textContent = 'Update v' + result.version + ' is available.'
+      } else if (result && result.error) {
+        if (status) {
+          status.classList.add('error')
+          status.textContent = result.error
+        }
+      } else if (result && result.currentVersion && result.latestVersion) {
+        if (status) {
+          status.textContent = result.currentVersion === result.latestVersion
+            ? 'You are up to date (v' + result.currentVersion + ').'
+            : 'Current v' + result.currentVersion + ' - latest release v' + result.latestVersion + '.'
+        }
       }
-    } catch {}
+    } catch (err) {
+      if (status) {
+        status.classList.add('error')
+        status.textContent = 'Update check failed: ' + errorText(err)
+      }
+    } finally {
+      if (manual && checkButton) {
+        checkButton.disabled = false
+        checkButton.textContent = 'Check for updates'
+      }
+    }
   }
 
   /* =============================================
@@ -677,6 +709,13 @@
     }
 
     applySettings(settings)
+    try {
+      const version = await window.electronAPI.getAppVersion()
+      $('#version-number').textContent = 'Family Sync Widget v' + version
+    } catch (err) {
+      $('#version-number').textContent = 'Family Sync Widget version unavailable'
+      console.error('Could not read widget version:', err)
+    }
 
     function setActiveView(viewName, options) {
       const opts = options || {}
@@ -833,6 +872,8 @@
     document.addEventListener('click', () => {
       themeOptions.classList.add('hidden')
     })
+    $('#btn-check-updates').addEventListener('click', () => checkForUpdate(true))
+
     // Done: save everything and close
     $('#btn-settings-close').addEventListener('click', () => {
       const s = collectSettingsFromUI()
