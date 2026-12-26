@@ -2,7 +2,11 @@
 
 A floating sticky-note widget for Windows that displays upcoming birthdays and wedding anniversaries from your Family Sync app.
 
-Current version: **1.4.4**
+Current version: **1.4.5**
+
+## What's new in 1.4.5
+
+- Only one widget instance can run at a time. Launching the widget again brings the existing window forward, including when it is hidden or in the system tray.
 
 ## What's new in 1.4.4
 
@@ -89,6 +93,7 @@ In the installed build the `.env` is **not** bundled. You only need one if you w
 - **Move** — drag the title bar
 - **Resize** — drag the bottom-right corner
 - **Close** — click ×
+- **Launch again** — if the widget is already running, launching it again brings the existing window forward, including when it is hidden or in the system tray.
 - **Settings** — click ⚙ to change font, color, opacity, theme
 - **Refresh** — click ↻. The widget also polls every 5 minutes and refreshes whenever you reopen or focus it, so changes made in the web app appear without restarting.
 - **Sign in / Sign out** — click ⋯ → Sign in
@@ -103,8 +108,8 @@ npm run build          # -> dist/Family Sync Widget Setup <version>.exe
 Publish that one asset in every GitHub release:
 
 ```
-gh release create v1.4.4 "dist/Family Sync Widget Setup 1.4.4.exe" \
-  --title "Family Sync Widget v1.4.4" --notes-file <notes.md>
+gh release create v1.4.5 "dist/Family Sync Widget Setup 1.4.5.exe" \
+  --title "Family Sync Widget v1.4.5" --notes-file <notes.md>
 ```
 
 The widget updates by running the installer silently into its own folder, so the installer is the only file a release needs — and the only file it will accept. Keep `Setup` in the artifact name: the updater recognises the asset by that word and hides any release that has no installer in it.

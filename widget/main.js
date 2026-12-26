@@ -1,4 +1,5 @@
 const { app, BrowserWindow, ipcMain, screen, shell, Tray, Menu, nativeImage, safeStorage } = require('electron')
+const hasSingleInstanceLock = app.requestSingleInstanceLock()
 const path = require('path')
 const fs = require('fs')
 const https = require('https')
@@ -108,6 +109,7 @@ function applyAutoStart(enabled) {
 
 let mainWindow = null
 let tray = null
+let showWindowOnCreate = false
 
 function createTrayIcon() {
   const iconPath = path.join(__dirname, 'assets', 'icon-16.png')
@@ -132,9 +134,9 @@ function createTray() {
 
 function showMainWindow() {
   if (!mainWindow) return
-  mainWindow.show()
-  mainWindow.focus()
   if (mainWindow.isMinimized()) mainWindow.restore()
+  if (!mainWindow.isVisible()) mainWindow.show()
+  mainWindow.focus()
 }
 
 function hideMainWindow() {
@@ -738,5 +740,22 @@ app.isQuitting = false
 app.on('before-quit', () => {
   app.isQuitting = true
 })
-app.whenReady().then(createWindow)
-app.on('window-all-closed', () => { if (!tray) app.quit() })
+if (hasSingleInstanceLock) {
+  app.on('second-instance', () => {
+    if (!mainWindow) {
+      showWindowOnCreate = true
+      return
+    }
+    showMainWindow()
+  })
+  app.whenReady().then(() => {
+    createWindow()
+    if (showWindowOnCreate) {
+      showWindowOnCreate = false
+      showMainWindow()
+    }
+  })
+  app.on('window-all-closed', () => { if (!tray) app.quit() })
+} else {
+  app.quit()
+}
