@@ -17,6 +17,7 @@ const DOWNLOAD_HOSTS = new Set([
   'github.com',
   'objects.githubusercontent.com',
   'github-releases.githubusercontent.com',
+  'release-assets.githubusercontent.com',
   'objects-origin.githubusercontent.com',
 ])
 const MAX_UPDATE_BYTES = 200 * 1024 * 1024
